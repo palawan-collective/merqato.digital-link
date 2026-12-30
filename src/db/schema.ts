@@ -1,0 +1,526 @@
+import { sqliteTable, text, integer, real, unique, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+
+// ─── Users ─────────────────────────────────────────────
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  // #124 multi-user: role/capability + lifecycle status. NULL role (pre-124 row)
+  // is treated as 'admin' in code so the bootstrapped admin is never demoted.
+  role: text("role").notNull().default("owner"), // admin | owner
+  status: text("status").notNull().default("active"), // active | disabled
+  lastLoginAt: text("last_login_at"), // NULL until first login
+  // #5 TOTP 2FA — all nullable/opt-in so existing users are untouched.
+  // totp_secret stores the AES-256-GCM ciphertext (see src/lib/two-factor.ts);
+  // recovery_codes is a JSON array of bcrypt hashes of used/unused codes.
+  totpSecret: text("totp_secret"),
+  totpEnabled: integer("totp_enabled", { mode: "boolean" }).notNull().default(false),
+  recoveryCodes: text("recovery_codes"),
+  // #124 2B customizable roles: the role ROW is the source of truth; the text
+  // role above stays as a legacy fast-path hint. NULL maps through the text.
+  roleId: integer("role_id").references((): AnySQLiteColumn => roles.id, { onDelete: "set null" }),
+  // #124 follow-up session lifetime: idle = minutes of inactivity before the
+  // session dies; max = absolute hours since mint. NULL = inherit role, then
+  // the global KV defaults.
+  lastSeenAt: text("last_seen_at"), // action-based idle clock (throttled 1/min)
+  idleMinutes: integer("idle_minutes"),
+  maxHours: integer("max_hours"),
+});
+
+// ─── Customizable roles (#124 2B) ──────────────────────
+// A role sets what its members may do instance-wide. pagesLimit NULL =
+// unlimited. pagesVisibility: 'own' (only their pages), 'view_all' (read any
+// page), 'manage_all' (edit any page). canManageAccounts/canManageInstance
+// gate the /accounts + settings surfaces. Admin/Member ship as builtins
+// (is_builtin) — the actions refuse to delete or strip them.
+export const roles = sqliteTable("roles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  isBuiltin: integer("is_builtin", { mode: "boolean" }).notNull().default(false),
+  pagesLimit: integer("pages_limit"), // NULL = unlimited
+  pagesVisibility: text("pages_visibility").notNull().default("own"), // own | view_all | manage_all
+  canManageAccounts: integer("can_manage_accounts", { mode: "boolean" }).notNull().default(false),
+  canManageInstance: integer("can_manage_instance", { mode: "boolean" }).notNull().default(false),
+  // Per-role session overrides (NULL = use global KV defaults).
+  idleMinutes: integer("idle_minutes"),
+  maxHours: integer("max_hours"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Admin audit log (#124 follow-up) ──────────────────
+// Append-only. actor_user_id survives as NULL when the user is deleted;
+// actor_username is snapshotted so entries stay readable.
+export const auditLog = sqliteTable("audit_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  actorUserId: integer("actor_user_id").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+  actorUsername: text("actor_username"),
+  action: text("action").notNull(),
+  target: text("target"),
+  detail: text("detail"), // JSON
+  ip: text("ip"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Member invitations, stage 1 (#124 follow-up) ──────
+// Single-use links; only the SHA-256 hash of the token is stored. SMTP
+// delivery is stage 2 (outbound email layer issue).
+export const invites = sqliteTable("invites", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tokenHash: text("token_hash").notNull().unique(),
+  roleId: integer("role_id").references((): AnySQLiteColumn => roles.id, { onDelete: "set null" }),
+  createdBy: integer("created_by").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  expiresAt: text("expires_at").notNull(),
+  usedAt: text("used_at"),
+  usedBy: integer("used_by").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+});
+
+// ─── Settings (key-value, runtime config) ─────────────
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+// ─── Profile (legacy singleton — kept for migration compat) ──
+export const profile = sqliteTable("profile", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  avatarUrl: text("avatar_url"),
+  displayName: text("display_name").notNull().default(""),
+  bio: text("bio").notNull().default(""),
+  badgeText: text("badge_text"),
+  socialLinks: text("social_links").notNull().default("[]"), // JSON array
+});
+
+// ─── Pages (multi-page support) ───────────────────────
+// Each page is a full mini-profile: own avatar, name, bio, social links,
+// theme, slug, SEO, favicon, analytics script, etc.
+// Replaces the singleton `profile` table for v1.2.0+.
+export const pages = sqliteTable("pages", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull().default(""),        // display name
+  bio: text("bio").notNull().default(""),
+  avatarUrl: text("avatar_url"),
+  bannerUrl: text("banner_url"), // hero/banner profile layouts (1.3)
+  badgeText: text("badge_text"),
+  socialLinks: text("social_links").notNull().default("[]"), // JSON array
+  themeId: integer("theme_id"),
+  orderIndex: integer("order_index").notNull().default(0),
+  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
+  isPublished: integer("is_published", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  // #124 multi-user: which account owns this page. NULL = legacy page (created
+  // before multi-user) — treated as owned by the sole admin. A user owns AT MOST
+  // one page in v1 (no unique constraint yet, keeps the door open for more).
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+
+  // Page-specific settings (moved from global settings table in 0008)
+  seoTitle: text("seo_title").notNull().default(""),
+  seoDescription: text("seo_description").notNull().default(""),
+  footerText: text("footer_text").notNull().default("Powered by MerQato"),
+  analyticsScript: text("analytics_script").notNull().default(""),
+  customCss: text("custom_css").notNull().default(""),
+  emailCapture: integer("email_capture", { mode: "boolean" }).notNull().default(false),
+  faviconUrl: text("favicon_url"),
+  privacyPolicy: text("privacy_policy").notNull().default(""),
+  // Per-page QR style (colors, center logo choice, size) as JSON.
+  // NULL = defaults; see src/lib/qr.ts for the shape + resolver.
+  qrSettings: text("qr_settings"),
+  // Share & wallet exports block on the public page. NULL = off (opt-in).
+  shareEnabled: integer("share_enabled", { mode: "boolean" }),
+  // ─── Social proof counters (roadmap: opt-in public badges) ───
+  // What the public page shows: 'off' | 'links' | 'page' | 'both'. Counts
+  // are real only (links.clicks_count / views_count) — no manual overrides.
+  socialProofMode: text("social_proof_mode").notNull().default("off"),
+  /** 'header' (stats row under the bio) | 'footer' (above footer text). */
+  socialProofPlacement: text("social_proof_placement").notNull().default("header"),
+  /** Badges whose count is below this stay hidden (0 = always show). */
+  socialProofMin: integer("social_proof_min").notNull().default(100),
+  /** Retention-proof all-time pageviews (raw analytics rows are pruned). */
+  viewsCount: integer("views_count").notNull().default(0),
+  // ─── Image adjustments (per-upload metadata, Spec: Image-Positioning) ───
+  // All nullable; NULL = current rendering (object-fit cover, centered, no
+  // zoom). Belongs to the UPLOAD, not theme knobs. avatar/banner: focus
+  // point for the cover crop + zoom multiplier (1–3). background_*:
+  // per-upload override of the theme's background fit/position; zoom for
+  // image backgrounds only (video: fit + position only).
+  avatarFit: text("avatar_fit"), // 'cover' | 'contain'
+  avatarPosX: real("avatar_pos_x"), // 0–1 focus point
+  avatarPosY: real("avatar_pos_y"),
+  avatarZoom: real("avatar_zoom"), // 1–3
+  bannerFit: text("banner_fit"),
+  bannerPosX: real("banner_pos_x"),
+  bannerPosY: real("banner_pos_y"),
+  bannerZoom: real("banner_zoom"),
+  backgroundFitOverride: text("background_fit_override"), // 'cover' | 'contain' | NULL (= theme)
+  backgroundPosX: real("background_pos_x"),
+  backgroundPosY: real("background_pos_y"),
+  backgroundZoom: real("background_zoom"),
+  // ─── OG image (per page) ───
+  // 'auto' (NULL) = the dynamic opengraph-image route renders a card that
+  // follows the page's theme (background/colors/avatar). 'custom' = serve
+  // the uploaded og_image_url directly; the fit/pos/zoom columns are the
+  // shared Image-Positioning adjustment shape (NULL = cover/center/no zoom).
+  ogImageMode: text("og_image_mode"), // 'auto' | 'custom' | NULL (= auto)
+  ogImageUrl: text("og_image_url"),
+  ogImageFit: text("og_image_fit"),
+  ogImagePosX: real("og_image_pos_x"),
+  ogImagePosY: real("og_image_pos_y"),
+  ogImageZoom: real("og_image_zoom"),
+
+  // ─── Custom domains (#85) ───
+  // What a host bound to this page exposes: 'exclusive' (NULL = default) →
+  // the domain IS the page (foreign slugs 404); 'hub' → the page renders at
+  // root and every slug keeps resolving under the domain (path routing).
+  domainScope: text("domain_scope"), // 'exclusive' | 'hub' | NULL (= exclusive)
+
+  // ─── vCard contact overrides (native Save Contact) ───
+  // NULL = the /api/vcard builder auto-fills from existing page data
+  // (title, bio, avatar, social links). Set = override the auto value.
+  vcardOrganization: text("vcard_organization"),
+  vcardJobTitle: text("vcard_job_title"),
+  vcardEmail: text("vcard_email"),
+  vcardPhone: text("vcard_phone"),
+  vcardAddress: text("vcard_address"),
+  // "+ add field" rows (vCard 2.0): JSON array extras merged AFTER the
+  // scalar overrides above. NULL = scalar-only card. Shape + limits in
+  // lib/vcard-extra.ts; malformed JSON degrades to no extras.
+  vcardExtra: text("vcard_extra"),
+});
+
+// ─── OIDC identities (#124) ──────────────────────────
+// Links a local user to an external OIDC identity. Separate table (never columns
+// on users) so one user may link MULTIPLE identities later (e.g. work + personal
+// IdP). UNIQUE(issuer, subject) = one identity maps to exactly one user.
+export const oidcIdentities = sqliteTable(
+  "oidc_identities",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    issuer: text("issuer").notNull(),
+    subject: text("subject").notNull(),
+    // Snapshot of the IdP's preferred_username at link time (JIT slug source +
+    // admin display). Not authoritative — the IdP can change it.
+    preferredUsername: text("preferred_username"),
+    createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  },
+  (t) => [unique("oidc_identities_issuer_subject").on(t.issuer, t.subject)],
+);
+
+// ─── OIDC auth states (#124) ─────────────────────────
+// Server-side PKCE/state store for the OIDC login flow. Single-use (deleted on
+// consume), expiring. Holds the code_verifier for the token exchange and the
+// site-relative redirect target after a successful login.
+export const oidcStates = sqliteTable("oidc_states", {
+  state: text("state").primaryKey(),
+  codeVerifier: text("code_verifier").notNull(),
+  redirectTo: text("redirect_to").notNull().default("/"),
+  // GHSA-5gx8-3hch-6m2f fix: random nonce generated at flow start, mirrored in
+  // an httpOnly cookie on the SAME browser that started the flow. The callback
+  // requires cookie === row before linking/logging in, so a state row created
+  // by ANOTHER browser (attacker-initiated CSRF callback) never binds.
+  flowNonce: text("flow_nonce").notNull().default(""),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  expiresAt: text("expires_at").notNull(),
+});
+
+// ─── Domains (custom domains, #85) ────────────────────
+// Host→page bindings read by src/proxy.ts on every request (Node runtime).
+// `host` is stored normalized: lowercase punycode, no port, no trailing dot
+// (see normalizeHost in src/lib/host-routing.ts).
+export const domains = sqliteTable("domains", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pageId: integer("page_id").notNull().references(() => pages.id, { onDelete: "cascade" }),
+  host: text("host").notNull().unique(),
+  // 'primary' = the page's canonical identity; 'alias' = secondary host.
+  kind: text("kind").notNull().default("primary"), // primary | alias
+  // serve = render the page; redirect_canonical = 301 same path to the
+  // page's primary domain; redirect_slug = 301 to the slug on the primary
+  // domain. Aliases may redirect; a primary with a redirect behavior acts
+  // as a pure forwarder (useful while migrating).
+  behavior: text("behavior").notNull().default("serve"), // serve | redirect_canonical | redirect_slug
+  // 'pending' until the first real request arrives with this Host header
+  // (self-verifying — no fake "verified" state), or the operator activates
+  // it manually for /etc/hosts-style testing.
+  status: text("status").notNull().default("pending"), // pending | active
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Link sections (1.3) ──────────────────────────────
+// Groups links under headers on the public page. Links with a null
+// section_id render in the uncategorized group at the top.
+export const linkSections = sqliteTable("link_sections", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pageId: integer("page_id").notNull().references(() => pages.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  icon: text("icon"), // optional emoji shown before the title
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Links ────────────────────────────────────────────
+export const links = sqliteTable("links", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pageId: integer("page_id").notNull().default(1),
+  sectionId: integer("section_id"), // FK to link_sections.id (enforced in 0013 migration SQL)
+  orderIndex: integer("order_index").notNull().default(0),
+  type: text("type").notNull().default("url"), // url, email, phone, whatsapp, sms, vcard, file, embed, text, location, custom, divider
+  title: text("title").notNull(),
+  description: text("description"),
+  url: text("url").notNull(),
+  icon: text("icon"), // dashed lucide name when icon_mode='lucide' (#91)
+  iconUrl: text("icon_url"), // cached favicon (auto mode)
+  customIconUrl: text("custom_icon_url"), // uploaded icon (custom mode)
+  iconMode: text("icon_mode").notNull().default("auto"), // auto | lucide | custom
+  autoIcon: integer("auto_icon", { mode: "boolean" }).notNull().default(true),
+  imageUrl: text("image_url"),
+  isHighlighted: integer("is_highlighted", { mode: "boolean" }).notNull().default(false),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  scheduleStart: text("schedule_start"),
+  scheduleEnd: text("schedule_end"),
+  clicksCount: integer("clicks_count").notNull().default(0),
+  cardStyle: text("card_style").notNull().default("compact"), // compact | rich
+  // #93 popup cards (text | location types): long body rendered inside the
+  // dialog (markdown subset) and the optional CTA button label. The CTA
+  // target lives in url (text: arbitrary http(s); location: resolved
+  // Google Maps directions URL), so it rides /go/:id untouched.
+  popupText: text("popup_text"),
+  ctaLabel: text("cta_label"),
+  // Protected popup footer: optional muted line at the bottom of the popup
+  // dialog, stored SEPARATELY from the editable popupText body so it can't
+  // be deleted by editing the text (consent notices, small print).
+  // source NULL = off; 'page' = reuse the page's footerText; 'custom' =
+  // popupFooterText below. See src/lib/popup-footer.ts.
+  popupFooterSource: text("popup_footer_source"),
+  popupFooterText: text("popup_footer_text"),
+  // CTA time window: optional, separate from the link's own schedule
+  // (schedule_start/end gate the whole card). The card and the popup text
+  // stay visible outside it; only the CTA button hides.
+  ctaScheduleStart: text("cta_schedule_start"),
+  ctaScheduleEnd: text("cta_schedule_end"),
+  // Multi-CTA popup buttons: JSON list [{ id, label, url, row, scheduleStart,
+  // scheduleEnd, slug }] (see src/lib/cta-config.ts). NULL = legacy single CTA
+  // (cta_label + the url column + cta_schedule_*), so old rows and old
+  // clients keep working; index 0's target is still the url column.
+  ctaConfig: text("cta_config"),
+  // Container links: JSON list [{ id, label, url, scheduleStart,
+  // scheduleEnd, slug }] (see src/lib/container-config.ts). NULL = not a
+  // container / no items; written only for type="container" rows. Every
+  // item carries its own url — the card opens a dialog, it does not
+  // navigate, so there is no link-url fallback like cta_config's index 0.
+  containerConfig: text("container_config"),
+  /**
+   * FAQ links: JSON list [{ q, a }] (see src/lib/faq-config.ts). NULL =
+   * not a FAQ / no items; written only for type="faq" rows. The card opens
+   * a dialog with one native <details> per item — no urls, no ids, no
+   * per-item windows (nothing to address), so the shape stays minimal.
+   */
+  faqConfig: text("faq_config"),
+  /**
+   * File links with inline preview: the card opens a dialog embedding the
+   * PDF (<object>, same-origin paths only — i.e. uploaded PDFs) instead of
+   * navigating/downloading. false = classic download behavior.
+   */
+  filePreview: integer("file_preview", { mode: "boolean" }).notNull().default(false),
+  /**
+   * Link-Lock: optional access gate enforced at /go (password, code or age
+   * confirmation). NULL = unlocked; "age" needs no secret; "password"/"code"
+   * require lock_secret_hash (see src/lib/lock.ts).
+   */
+  lockMode: text("lock_mode"),
+  /** Argon2id hash of the gate secret. NULL for unlocked and age-gated links. */
+  lockSecretHash: text("lock_secret_hash"),
+  /**
+   * AES-256-GCM blob of the plain gate secret (key derived from SECRET_KEY),
+   * so the admin can reveal it. NULL unless password/code. Never leaves the
+   * server through the public API.
+   */
+  lockSecretEnc: text("lock_secret_enc"),
+  /** Optional custom message shown on the gate page. NULL = generic wording. */
+  lockPrompt: text("lock_prompt"),
+  /**
+   * Age-gate mode only: minimum age the visitor must prove via birthdate.
+   * NULL = simple 18+-style confirmation button, no input.
+   */
+  lockMinAge: integer("lock_min_age"),
+  /**
+   * Admin-controlled unlock persistence in MINUTES (applies to all gate
+   * modes; the visitor no longer chooses). NULL = default 30 min, 0 = not
+   * stored (60 s functional minimum so the redirect handoff works).
+   */
+  lockTtlMin: integer("lock_ttl_min"),
+  // #96 custom /go/ redirect slug: optional, unique, [a-z0-9-], max 64
+  // (validation in src/lib/link-slug.ts). NULL = numeric-id form only.
+  // Pure numbers are rejected so /go/<ref> never has two meanings.
+  redirectSlug: text("redirect_slug").unique(),
+  // #81 A/B testing: JSON config (see src/lib/ab-test.ts for the shape +
+  // zod schema). NULL = no test. Variant A is this row's `url`; the config
+  // carries variant B's destination, labels, integer weights (sum 100),
+  // lifecycle status (running | paused | archived) and the promoted winner.
+  abConfig: text("ab_config"),
+  // Custom vCard: JSON config (see src/lib/vcard-link.ts for the shape +
+  // zod schema). NULL = the page's default contact card (Settings → Contact
+  // card); set = a full-replace custom card served by /api/vcard/<slug>?link=<id>.
+  vcardConfig: text("vcard_config"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Themes ───────────────────────────────────────────
+export const themes = sqliteTable("themes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+
+  // Background
+  backgroundType: text("background_type").notNull().default("gradient"), // solid, gradient, radial, mesh, image, pattern, aurora, animatedGradient
+  backgroundValue: text("background_value").notNull().default("#1a1a2e,#16213e"),
+  backgroundAngle: text("background_angle").notNull().default("160deg"),
+  backgroundImageUrl: text("background_image_url").notNull().default(""),
+  backgroundFit: text("background_fit").notNull().default("cover"), // cover, contain, tile
+  backgroundPosition: text("background_position").notNull().default("50% 50%"),
+  overlayColor: text("overlay_color").notNull().default("#000000"),
+  overlayOpacity: text("overlay_opacity").notNull().default("0"),
+
+  // Colors
+  primaryColor: text("primary_color").notNull().default("#0f3460"),
+  secondaryColor: text("secondary_color").notNull().default("#a78bfa"),
+  cardBackground: text("card_background").notNull().default("rgba(255,255,255,0.06)"),
+  cardBorderColor: text("card_border_color").notNull().default("rgba(167,139,250,0.16)"),
+  textColor: text("text_color").notNull().default("#eaeaea"),
+  mutedTextColor: text("muted_text_color").notNull().default("rgba(234,234,234,0.7)"),
+  mode: text("mode").notNull().default("dark"), // dark, light (UI + Zod only accept these two)
+
+  // Typography
+  fontFamily: text("font_family").notNull().default("inter"),
+  fontScale: text("font_scale").notNull().default("md"), // sm, md, lg
+  fontWeight: text("font_weight").notNull().default("600"),
+  letterSpacing: text("letter_spacing").notNull().default("0"),
+  /**
+   * Optional second font for link cards only ("", or a bundled id like
+   * "playfair" / an uploaded ref "custom:<id>"). Empty = cards inherit
+   * the site font (--lb-font), the behavior before this column existed.
+   */
+  cardFontFamily: text("card_font_family").notNull().default(""),
+
+  // Card
+  linkStyle: text("link_style").notNull().default("glass"), // rounded, sharp, glass, pill, outline, neon
+  animationType: text("animation_type").notNull().default("lift"), // lift, scale, none
+  radius: text("radius").notNull().default("auto"),
+  buttonSize: text("button_size").notNull().default("md"), // sm, md, lg
+  borderWidth: text("border_width").notNull().default("1px"),
+  shadowStrength: text("shadow_strength").notNull().default("medium"), // none, subtle, medium, strong
+  hoverEffect: text("hover_effect").notNull().default("lift"), // lift, scale, glow, none
+
+  // Layout
+  containerWidth: text("container_width").notNull().default("standard"), // narrow, standard, wide
+  alignment: text("alignment").notNull().default("center"), // left, center, right
+  density: text("density").notNull().default("normal"), // compact, normal, relaxed
+
+  // Effects
+  glow: text("glow").notNull().default("false"),
+  glowColor: text("glow_color").notNull().default("#a78bfa"),
+  blur: text("blur").notNull().default("8px"),
+  noise: text("noise").notNull().default("false"),
+
+  // Profile styling (1.3)
+  avatarShape: text("avatar_shape").notNull().default("circle"), // circle, squircle, rounded, square
+  avatarBorder: text("avatar_border").notNull().default("solid"), // solid, gradient, glow, ring, none
+  avatarFloat: text("avatar_float").notNull().default("false"),
+  // Avatar diameter in px as a string ("96"). "auto" = the pre-slider
+  // behavior (a shape-aware default the resolver computes).
+  avatarSize: text("avatar_size").notNull().default("auto"),
+  // Divider element (#87) — per-theme divider styling. divider_color is a
+  // raw CSS color or "" (= inherit --lb-card-border, the pre-column look).
+  dividerStyle: text("divider_style").notNull().default("solid"), // solid, dashed, dotted, gradient
+  dividerColor: text("divider_color").notNull().default(""),
+  dividerThickness: text("divider_thickness").notNull().default("1"), // 1–8 (px)
+  dividerWidth: text("divider_width").notNull().default("100"), // 20–100 (%)
+  profileLayout: text("profile_layout").notNull().default("classic"), // classic, hero, banner
+  textAnimation: text("text_animation").notNull().default("none"), // none, typewriter, gradient-flow
+
+  // Meta
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
+  isPreset: integer("is_preset", { mode: "boolean" }).notNull().default(false),
+});
+
+// ─── Custom fonts (uploaded woff2/woff, #82) ──────────
+export const customFonts = sqliteTable("custom_fonts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  /** User-supplied display name ("Brand Sans"). */
+  name: text("name").notNull(),
+  /** CSS font-family name: "LB Custom <id>". Numeric, never user-typed. */
+  family: text("family").notNull(),
+  /** Original filename for the UI ("acme-corp.woff2"). */
+  filename: text("filename").notNull(),
+  /** Public URL of the stored file: /api/uploads/<hex>.woff2 */
+  url: text("url").notNull(),
+  /** File size in bytes (for the "heavy font" hint in the UI). */
+  sizeBytes: integer("size_bytes").notNull().default(0),
+  /** woff2 or woff — controls the @font-face format() hint. */
+  format: text("format").notNull().default("woff2"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── Analytics ────────────────────────────────────────
+export const analyticsPageviews = sqliteTable("analytics_pageviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pageId: integer("page_id"),
+  date: text("date").notNull().default(sql`(date('now'))`),
+  visitorHash: text("visitor_hash").notNull(),
+  referrer: text("referrer"),
+  country: text("country"),
+  deviceType: text("device_type"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+export const analyticsClicks = sqliteTable("analytics_clicks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  linkId: integer("link_id").notNull().references(() => links.id, { onDelete: "cascade" }),
+  visitorHash: text("visitor_hash").notNull(),
+  referrer: text("referrer"),
+  // #93: distinguish popup opens from real outbound clicks. Existing rows
+  // and all classic navigation clicks stay 'click' (the default).
+  eventType: text("event_type").notNull().default("click"), // click | open
+  // #81: which A/B variant a click landed on ('A' | 'B'). NULL = the link
+  // had no test active for this click (or predates the column). Permanent
+  // history: promote-to-winner archives the test but never rewrites rows.
+  variant: text("variant"),
+  // Multi-CTA: which popup button (/go?b=<id>) the click came from. NULL =
+  // classic link click, popup open, or a legacy single CTA without ?b.
+  ctaId: integer("cta_id"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
+// ─── CTA vanity-slug map (migration 0049) ────────────────────────────────────
+// Indexed /go/<slug> resolution + the UNIQUE race backstop for the shared
+// /go namespace. slug is the PRIMARY KEY, so two concurrent saves claiming
+// the same slug collide at the DB level instead of racing past the pre-check.
+// Rows are maintained by syncCtaSlugMap() on every cta_config write (admin
+// action, REST v1, api-links) and rebuilt by backup restore; link deletes
+// cascade. Lookups go through this table only, which is why every write
+// path MUST sync (see cta-slugs.ts).
+export const ctaSlugMap = sqliteTable("cta_slug_map", {
+  slug: text("slug").primaryKey(),
+  linkId: integer("link_id")
+    .notNull()
+    .references(() => links.id, { onDelete: "cascade" }),
+  buttonId: integer("button_id").notNull(),
+});
+
+// ─── Subscribers (email capture) ──────────────────────
+export const subscribers = sqliteTable("subscribers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  email: text("email").notNull().unique(),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+  consentAt: text("consent_at"),
+  consentText: text("consent_text"),
+});
+
+// ─── Meta (internal) ──────────────────────────────────
+export const meta = sqliteTable("_meta", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

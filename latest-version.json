@@ -1,0 +1,6 @@
+{
+  "version": "1.6.5",
+  "releasedAt": "2026-12-12",
+  "url": "https://github.com/palawan-collective/merqato.digital-link/releases",
+  "notes": "Popup CTAs grow up: multi-button popups with rows, per-button vanity slugs and click stats, and optional per-button time windows. Plus interactive vCard contact cards, live markdown formatting in the editor, a protected popup footer, and a show/hide toggle on every password field."
+}

@@ -1,0 +1,1281 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* ── Scroll affordance ─────────────────────────────────────────────────── */
+/* Scrollbars stay visible (thin + themed) so scrollable regions announce
+   themselves — the global hide removed the only cue that long sheets and
+   settings tabs scroll. The public embedded frame still hides them (the
+   phone frame owns scrolling; see body.lb-embedded below). */
+* {
+  scrollbar-width: thin;          /* Firefox */
+  scrollbar-color: var(--border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Horizontal-overflow guard ─────────────────────────────────────────── */
+/* A wide child (long code string, stray embed) can otherwise stretch the
+   whole document; clip on the root elements stops that at the root. */
+html,
+body {
+  overflow-x: clip;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-night-950: #0b0708;
+  --color-night-900: #110a0c;
+  --color-night-850: #170d10;
+  --color-night-800: #211216;
+  --color-night-700: #33191f;
+  --color-violet: #d6001c;
+  --color-violet-bright: #f01a32;
+  --color-lavender: #ff8592;
+  --color-lavender-soft: #ffc2c9;
+
+  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-clash), var(--font-satoshi), sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root,
+.dark {
+  --background: #0b0708;
+  --foreground: #f7ecee;
+  --card: rgba(24, 13, 16, 0.6);
+  --card-foreground: #f7ecee;
+  --popover: #211216;
+  --popover-foreground: #f7ecee;
+  --primary: #d6001c;
+  --primary-foreground: #ffffff;
+  --secondary: #211216;
+  --secondary-foreground: #f7ecee;
+  --muted: #211216;
+  --muted-foreground: #d3b6ba;
+  --accent: #33191f;
+  --accent-foreground: #f7ecee;
+  --destructive: oklch(0.62 0.22 25);
+  --success: oklch(0.65 0.17 150);
+  --success-foreground: #ffffff;
+  --warning: oklch(0.72 0.15 75);
+  --warning-foreground: #1a1408;
+  --border: rgba(255, 133, 146, 0.14);
+  --input: rgba(255, 133, 146, 0.18);
+  --ring: #ff8592;
+  --chart-1: #ff8592;
+  --chart-2: #f01a32;
+  --chart-3: #d6001c;
+  --chart-4: #ffc2c9;
+  --chart-5: #a81326;
+  --radius: 0.875rem;
+  --sidebar: rgba(24, 13, 16, 0.6);
+  --sidebar-foreground: #f7ecee;
+  --sidebar-primary: #d6001c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #33191f;
+  --sidebar-accent-foreground: #f7ecee;
+  --sidebar-border: rgba(255, 133, 146, 0.14);
+  --sidebar-ring: #ff8592;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+
+/* Markdown editor mirror (components/admin/markdown-mirror.tsx): the source
+   textarea hides its glyphs with -webkit-text-fill-color; without this rule
+   the inherited transparent fill would also swallow the placeholder. */
+.lb-md-source::placeholder {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* ── Aurora atmosphere ─────────────────────────────────────────── */
+:root,
+.dark {
+  --shadow-panel: 0 20px 60px -20px rgba(8, 3, 4, 0.8);
+  --shadow-glow: 0 0 40px rgba(214, 0, 28, 0.25);
+  --aurora-grad: linear-gradient(135deg, #d6001c 0%, #f01a32 45%, #ff8592 100%);
+}
+
+@keyframes aurora-drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(4%, -3%, 0) scale(1.08); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes aurora-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Reveal animation variants (theme.animationType) ────────────────────── */
+@keyframes lb-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes lb-slide-in {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes lb-zoom-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes lb-blur-in {
+  from { opacity: 0; filter: blur(8px); }
+  to   { opacity: 1; filter: blur(0); }
+}
+@keyframes lb-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@keyframes lb-gradient-text-flow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes lb-caret-blink {
+  0%, 45%  { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+/* Typewriter reveal: clip-path percentages resolve against
+   the element's own box, so the reveal is exact for any font (the old
+   width:Nch trick used the "0" glyph width and clipped proportional fonts
+   permanently). The caret is a separate element so only it blinks; its
+   left% rides the reveal edge in lockstep (same steps() count/duration). */
+@keyframes lb-tw-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes lb-tw-caret-track {
+  from { left: 0%; }
+  to   { left: 100%; }
+}
+.lb-tw { position: relative; display: inline-block; }
+.lb-tw-text { display: inline-block; }
+.lb-tw-caret {
+  position: absolute;
+  top: 0.14em;
+  bottom: 0.14em;
+  left: 0;
+  width: 0.08em;
+  margin-left: -0.04em;
+  background: var(--lb-accent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.lb-float { animation: lb-float 3s ease-in-out infinite; }
+
+.aurora-root       { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; }
+.aurora-base       { position: absolute; inset: 0; background: var(--lb-aurora-base, #0b0708); }
+.aurora-blob       { position: absolute; border-radius: 9999px; filter: blur(110px); will-change: transform; }
+.aurora-blob--1    { width: 60vw; height: 60vw; left: -10vw; top: -15vh; background: var(--lb-aurora-blob-1, #d6001c); opacity: 0.20; animation: aurora-drift 24s ease-in-out infinite; }
+.aurora-blob--2    { width: 55vw; height: 55vw; right: -12vw; bottom: -18vh; background: var(--lb-aurora-blob-2, #ff8592); opacity: 0.18; animation: aurora-drift 30s ease-in-out infinite reverse; }
+.aurora-grain      { position: absolute; inset: 0; opacity: 0.04; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.aurora-vignette   { position: absolute; inset: 0; background: radial-gradient(120% 120% at 50% 40%, transparent 55%, rgba(8, 3, 4, 0.55) 100%); }
+
+/* Film-grain noise overlay for any theme (Effects → Noise). Same SVG grain
+   as the aurora background, exposed as a standalone fixed layer. */
+.lb-noise          { position: fixed; inset: 0; z-index: -5; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+.glass {
+  background: rgba(24, 13, 16, 0.6);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255, 133, 146, 0.14);
+  box-shadow: var(--shadow-panel);
+}
+
+.aurora-rise { animation: aurora-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob { animation: none !important; }
+  .aurora-rise { animation: none !important; opacity: 1; transform: none; filter: none; }
+  .lb-reveal { animation: none !important; opacity: 1; transform: none; filter: none; }
+  .lb-float { animation: none !important; }
+  .lb-text-anim { animation: none !important; }
+  /* Typewriter children aren't covered by .lb-text-anim above: show the
+     full name unclipped and drop the caret entirely. */
+  .lb-tw-text { animation: none !important; }
+  .lb-tw-caret { display: none; }
+}
+
+/* ── Footer zone & footer ───────────────────────────────────────────────── */
+/* ONE container owns the bottom-of-page rhythm. Flex + gap = deterministic  */
+/* spacing that never collapses, regardless of which children are present    */
+/* (email on/off, share on/off). All per-element mt-* margins removed.       */
+.lb-footer-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Clear the links list (which carries its own section marginBottom) plus  */
+  /* one full rhythm beat before the footer zone starts.                    */
+  margin-top: calc(var(--lb-spacing) * 4);
+  gap: calc(var(--lb-spacing) * 1.5);
+  width: 100%;
+}
+.lb-footer {
+  /* Optical pairing: the divider→Privacy gap (padding-top) equals the       */
+  /* Privacy→page-bottom gap (this padding + the container's small pb-6).    */
+  margin-top: calc(var(--lb-spacing) * 1.5); /* matches the zone's gap — the */
+  /* divider pairs with the Save-contact row as one visually even rhythm.  */
+  padding-top: calc(var(--lb-spacing) * 1.25);
+  padding-bottom: 0; /* the container's pb owns the space below Privacy */
+  border-top: 1px solid
+    color-mix(in srgb, var(--lb-text-muted) 22%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  text-align: center;
+  width: 100%;
+}
+.lb-footer-text { margin-bottom: 0.25rem; }
+a.lb-footer-link { color: inherit; }
+
+/* ── Share block (vCard + wallet exports) ──────────────────────────────── */
+/* Quiet footer-grade utility links, themed from --lb-* tokens so every     */
+/* page theme dresses them. No boxes, no borders — subtle by design.        */
+.lb-share-row { color: var(--lb-text-muted); }
+.lb-share-row:hover { color: var(--lb-text-muted); }
+a.lb-share-link { color: inherit; text-decoration: none; }
+a.lb-share-link:hover { color: var(--lb-text); }
+
+/* ── Link card hover (CSS-based so prefers-reduced-motion can gate it) ──── */
+.lb-link-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.lb-link-card:hover { border-color: var(--lb-accent); box-shadow: var(--lb-shadow); }
+.lb-link-card[data-hover="lift"]:hover { transform: translateY(-3px); }
+.lb-link-card[data-hover="scale"]:hover { transform: scale(1.02); }
+.lb-link-card[data-hover="glow"]:hover { box-shadow: 0 0 24px var(--lb-glow); }
+.lb-link-card[data-neon="true"]:hover { box-shadow: 0 0 24px var(--lb-accent); }
+
+/* ── Pixel (8-bit) hover: hard shadow, no blur ──────────────────────────── */
+.lb-link-card[data-pixel="true"]:hover { box-shadow: 6px 6px 0 var(--lb-accent); }
+
+/* ── Popup card dialogs (#93: text + location) ──────────────────────────── */
+/* Native <dialog> themed entirely from --lb-* tokens so every theme dresses */
+/* it. Skins layer on top via the page-level mode classes (lb-gel-mode,      */
+/* lb-pixel-mode) and data attributes on the card. Backdrop always dims so   */
+/* text contrast holds even when the panel itself is translucent.            */
+
+.lb-popup-dialog {
+  /* Tailwind's preflight zeroes margin on every element, which kills the
+     native <dialog> margin:auto centering (modal dialogs center via
+     position:fixed + inset:0 + margin:auto). Restore it explicitly. */
+  margin: auto;
+  /* Opaque-enough base derived from the text color: guarantees readable
+     body text under translucent glass/gel themes. The second layer mixes
+     toward solid if the theme's card bg carries alpha, keeping a floor. */
+  background: color-mix(in srgb, var(--lb-text) 7%, var(--lb-card-bg));
+  border: var(--lb-border-width) solid var(--lb-card-border);
+  border-radius: min(var(--lb-card-radius), 24px);
+  color: var(--lb-text);
+  font-family: var(--lb-font);
+  padding: 0;
+  width: min(92vw, 480px);
+  max-width: 100%;
+  max-height: 85vh;
+  box-shadow: var(--lb-shadow);
+}
+.lb-popup-dialog:not([open]) { display: none; }
+.lb-popup-dialog::backdrop {
+  background: rgb(0 0 0 / .55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.lb-popup-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 85vh;
+  border-radius: inherit;
+  overflow: hidden;
+}
+/* Mobile-sheet anatomy at EVERY size: map pinned top (no shrink), body is
+   the only scroll region (flex 1 + min-height 0), CTA anchored at bottom
+   and always visible no matter how long the text is. */
+.lb-popup-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px 20px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lb-popup-title {
+  margin: 0 36px 8px 0;
+  font-size: calc(var(--lb-font-size) + 4px);
+  font-weight: calc(var(--lb-font-weight) + 100);
+  letter-spacing: var(--lb-letter-spacing);
+}
+.lb-popup-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 30px;
+  height:  30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--lb-border-width) solid var(--lb-card-border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--lb-card-bg) 78%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: var(--lb-text-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lb-popup-close:hover { color: var(--lb-text); background: color-mix(in srgb, var(--lb-text) 10%, transparent); }
+
+/* Markdown body (subset renderer — see markdown-lite-string.ts) */
+/* Protected popup footer: deliberately quieter than the body — smaller,
+   muted, hairline separation. Reads as metadata, not content. */
+.lb-popup-footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lb-card-border);
+  font-size: calc(var(--lb-font-size) - 3px);
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--lb-text) 62%, transparent);
+}
+.lb-popup-footer .lb-md-p { margin: 0; color: inherit; }
+.lb-popup-footer .lb-md-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lb-popup-footer .lb-md-code { font-size: 1em; }
+.lb-popup-body { font-size: var(--lb-font-size); line-height: 1.55; max-height: 60vh; overflow-y: auto; }
+.lb-popup-body .lb-md-p { margin: 0 0 10px; color: var(--lb-text); }
+.lb-popup-body .lb-md-h1, .lb-popup-body .lb-md-h2 {
+  margin: 14px 0 8px;
+  font-weight: calc(var(--lb-font-weight) + 200);
+  color: var(--lb-text);
+}
+.lb-popup-body .lb-md-h1 { font-size: calc(var(--lb-font-size) + 3px); }
+.lb-popup-body .lb-md-h2 { font-size: calc(var(--lb-font-size) + 1px); }
+.lb-popup-body .lb-md-list { margin: 4px 0 10px; padding-left: 20px; color: var(--lb-text); }
+
+/* ── vCard contact-card modal (vcard2.0) ───────────────────────────────
+   Reuses .lb-popup-dialog/.lb-popup-panel/.lb-popup-content for frame,
+   backdrop and skins; only the inner contact-card layout is new. The
+   panel gets an (almost) opaque fill — glass/neon skins are translucent
+   and the page behind the dialog must not bleed through the contact
+   data. Rows are strictly left-aligned (popup content centers text). */
+.lb-popup-dialog.lb-vcard-dialog { width: min(92vw, 560px); margin: auto; }
+.lb-vcard-content { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 100%; max-height: 86vh; text-align: left; }
+.lb-vcard-head { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.lb-vcard-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: var(--lb-border-width) solid var(--lb-card-border); }
+.lb-vcard-headtext { min-width: 0; }
+.lb-vcard-name { margin: 0; font-weight: 700; font-size: calc(var(--lb-font-size) + 3px); color: var(--lb-text); }
+.lb-vcard-sub { margin: 2px 0 0; font-size: calc(var(--lb-font-size) - 2px); opacity: .7; color: var(--lb-text); }
+.lb-vcard-blocks { display: flex; flex-direction: column; gap: 1px; max-height: 46vh; overflow-y: auto; border-top: 1px solid color-mix(in srgb, var(--lb-text) 12%, transparent); padding-top: 6px; scrollbar-width: none; -ms-overflow-style: none; }
+.lb-vcard-blocks::-webkit-scrollbar { display: none; }
+.lb-vcard-row { display: flex; align-items: center; gap: 10px; }
+.lb-vcard-icon { width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--lb-accent) 14%, transparent); color: var(--lb-accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.lb-vcard-icon svg { width: 15px; height: 15px; }
+.lb-vcard-row a, .lb-vcard-row .lb-vcard-rowbody { display: block; width: 100%; }
+.lb-vcard-row a { text-decoration: none; border-radius: 8px; padding: 5px 8px 5px 0; transition: background .15s ease; }
+.lb-vcard-row a:hover { background: color-mix(in srgb, var(--lb-accent) 10%, transparent); }
+.lb-vcard-rowbody { min-width: 0; }
+.lb-vcard-label { display: block; font-size: calc(var(--lb-font-size) - 4px); color: var(--lb-text-muted, color-mix(in srgb, var(--lb-text) 55%, transparent)); }
+.lb-vcard-value { display: block; font-size: calc(var(--lb-font-size) + 1px); font-weight: 500; color: var(--lb-text); overflow-wrap: anywhere; }
+.lb-vcard-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid color-mix(in srgb, var(--lb-text) 12%, transparent); padding-top: 10px; }
+.lb-vcard-save a, .lb-vcard-save button { text-decoration: none; padding: 8px 14px; border-radius: var(--lb-card-radius); font-size: calc(var(--lb-font-size) - 1px); font-weight: 600; background: var(--lb-accent); color: var(--lb-btn-text); border: var(--lb-border-width) solid var(--lb-card-border); cursor: pointer; font-family: inherit; }
+.lb-vcard-save .lb-vcard-save-toggle, .lb-vcard-save .lb-vcard-save-sel { background: color-mix(in srgb, var(--lb-accent) 14%, var(--lb-card-bg)); color: var(--lb-text); }
+.lb-vcard-save .lb-vcard-save-hint { flex-basis: 100%; margin: 0; font-size: calc(var(--lb-font-size) - 3px); color: var(--lb-text-muted); }
+.lb-vcard-pick .lb-vcard-save-hint { margin: 4px 0 10px; font-size: calc(var(--lb-font-size) - 3px); line-height: 1.5; color: var(--lb-text-muted); }
+/* Selecting view: Save stays pinned to the bottom of the list while the
+   checkboxes scroll under it. The ::before fade above the button makes the
+   cut-off visible so partially hidden rows are never mistaken for absent. */
+dialog.lb-vcard-selecting .lb-vcard-pick a.lb-vcard-save-all {
+  position: relative;
+  z-index: 1;
+}
+dialog.lb-vcard-selecting .lb-vcard-pick a.lb-vcard-save-all::before {
+  content: "";
+  position: absolute;
+  left: -16px; right: -16px; top: -30px; height: 30px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lb-card-bg), rgb(11 7 8) 94%));
+  pointer-events: none;
+}
+.lb-vcard-pick a.lb-vcard-save-all { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: var(--lb-card-radius); font-size: calc(var(--lb-font-size) - 1px); font-weight: 600; text-align: center; text-decoration: none; background: var(--lb-accent); color: var(--lb-btn-text); border: var(--lb-border-width) solid var(--lb-card-border); cursor: pointer; font-family: inherit; }
+.lb-vcard-pick-head { flex-wrap: wrap; }
+.lb-vcard-pick { width: 100%; display: flex; flex-direction: column; gap: 1px; margin-top: 4px; border: 1px solid color-mix(in srgb, var(--lb-text) 12%, transparent); border-radius: 10px; padding: 4px; }
+.lb-vcard-pick[hidden] { display: none; }
+.lb-vcard-pick-item { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px; cursor: pointer; }
+.lb-vcard-pick-item:hover { background: color-mix(in srgb, var(--lb-accent) 8%, transparent); }
+.lb-vcard-pick-item input[type="checkbox"] { accent-color: var(--lb-accent); width: 17px; height: 17px; flex-shrink: 0; margin: 0; }
+.lb-vcard-pick-label { font-size: calc(var(--lb-font-size) - 3px); color: var(--lb-text-muted, color-mix(in srgb, var(--lb-text) 55%, transparent)); flex: 0 0 34%; min-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-vcard-pick-value { font-size: calc(var(--lb-font-size) - 2px); line-height: 1.4; color: var(--lb-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-vcard-pick .lb-vcard-save-sel { margin-top: 6px; text-align: center; }
+dialog.lb-vcard-selecting .lb-vcard-head, dialog.lb-vcard-selecting .lb-vcard-blocks, dialog.lb-vcard-selecting .lb-vcard-save, dialog.lb-vcard-selecting .lb-vcard-qr { display: none; }
+
+/* ── FAQ dialog (expandable Q&A list) ──────────────────────────────────
+   Reuses .lb-popup-dialog/.lb-popup-panel/.lb-popup-content for frame,
+   backdrop and skins; only the item list is new. Native <details> owns
+   expand/collapse (zero JS); the chevron rotates when open. */
+.lb-faq-list { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 10px; text-align: left; }
+.lb-faq-item { border: 1px solid color-mix(in srgb, var(--lb-text) 12%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--lb-accent) 4%, transparent); overflow: hidden; }
+.lb-faq-item[open] { background: color-mix(in srgb, var(--lb-accent) 8%, transparent); }
+.lb-faq-item summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; cursor: pointer; list-style: none;
+  font-size: calc(var(--lb-font-size)); font-weight: 600; color: var(--lb-text);
+}
+.lb-faq-item summary::-webkit-details-marker { display: none; }
+.lb-faq-item summary:hover { background: color-mix(in srgb, var(--lb-accent) 8%, transparent); }
+.lb-faq-chevron {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; font-size: 18px; line-height: 1; color: var(--lb-accent);
+  transform: rotate(90deg); transition: transform .15s ease;
+}
+.lb-faq-item[open] .lb-faq-chevron { transform: rotate(-90deg); }
+.lb-faq-answer { padding: 0 12px 10px; }
+/* Answers ride markdown-lite via the .lb-popup-body class (md lists, links,
+   headings): undo the popup's own scroll clamp — inside a details row the
+   FAQ LIST scrolls, an answer never scrolls on its own. */
+.lb-faq-answer.lb-popup-body { max-height: none; overflow: visible; }
+.lb-faq-answer .lb-md-p { margin: 0; font-size: calc(var(--lb-font-size) - 1px); line-height: 1.5; color: var(--lb-text-muted, color-mix(in srgb, var(--lb-text) 70%, transparent)); overflow-wrap: anywhere; }
+.lb-faq-answer .lb-md-p:not(:last-child) { margin-bottom: 8px; }
+.lb-faq-answer .lb-md-list { margin: 6px 0 0; }
+
+/* ── File preview dialog (inline PDF) ──────────────────────────────────
+   Reuses .lb-popup-dialog/.lb-popup-panel for frame, backdrop and skins.
+   Fixed tall stage so the PDF has room; the <object> fills it and its
+   fallback content shows only where no inline PDF viewer exists. */
+.lb-popup-dialog.lb-file-dialog { width: min(92vw, 640px); margin: auto; }
+.lb-file-stage {
+  width: 100%; height: min(62dvh, 520px); margin-top: 10px;
+  border: 1px solid color-mix(in srgb, var(--lb-text) 12%, transparent);
+  border-radius: 10px; overflow: hidden;
+  /* opaque surface comes from the file-dialog block below (native plugin
+     layer + fallback text both need a solid base) */
+}
+.lb-file-frame { display: block; width: 100%; height: 100%; border: 0; }
+.lb-file-fallback {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 16px; text-align: center; color: var(--lb-text);
+}
+.lb-file-fallback p { margin: 0; font-size: var(--lb-font-size); }
+.lb-file-fallback-hint { font-size: calc(var(--lb-font-size) - 2px); color: var(--lb-text-muted); }
+.lb-file-actions { display: flex; justify-content: center; margin-top: 12px; }
+.lb-file-actions a { text-decoration: none; padding: 10px 18px; font-size: calc(var(--lb-font-size) - 1px); font-weight: 600; }
+/* Selection view: opaque panel — the glass dialog lets the page bleed
+   through and the sparse list reads like leftover card content. */
+/* Selection view: the dialog keeps its glass look — the pick list becomes
+   its own opaque card floating on the glass (page bleed-through is intended).
+   The dialog padding (10px) is the gap between card and frame; the close
+   button overlaps the card corner, not the frame. */
+dialog.lb-vcard-dialog {
+  /* One constant frame: card view and selection view share the same
+     dialog size — only the inner content swaps, nothing resizes. */
+  height: min(92dvh, 640px);
+}
+dialog.lb-vcard-selecting {
+  padding: 44px 12px 12px;
+  overflow: hidden;
+}
+dialog.lb-vcard-selecting .lb-popup-content { padding: 0; }
+/* Violet ✕ highlight belongs to the whole vCard modal — it must survive
+   leaving the selection view (class lb-vcard-selecting gets removed). */
+dialog.lb-vcard-dialog .lb-popup-close {
+  /* one fixed spot for card AND selection view */
+  top: 6px; right: 8px;
+  border-color: var(--lb-accent);
+  color: var(--lb-text);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--lb-accent) 45%, transparent);
+}
+.lb-vcard-pick-head .lb-vcard-pick-close { margin-left: auto; background: none; border: none; color: var(--lb-text-muted); font-size: calc(var(--lb-font-size) + 4px); line-height: 1; padding: 2px 8px; cursor: pointer; font-family: inherit; }
+.lb-vcard-pick-head .lb-vcard-pick-close:hover { color: var(--lb-text); }
+/* Selection view: tuck the ✕ into the head row line (was floating outside
+   the panel corner) and drop the redundant "Adjust selection" caption. */
+dialog.lb-vcard-selecting { display: flex; flex-direction: column; }
+dialog.lb-vcard-selecting .lb-vcard-pick {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 16px;
+  border: none;
+  /* fill the modal face exactly like the card view: same width, same corners */
+  border-radius: var(--lb-card-radius);
+  /* opaque tint over a solid base — no glass bleed inside the card */
+  background-image: linear-gradient(color-mix(in srgb, var(--lb-card-bg), rgb(11 7 8) 94%), color-mix(in srgb, var(--lb-card-bg), rgb(11 7 8) 94%));
+  background-color: rgb(11 7 8);
+}
+/* Only the checkboxes scroll — head, hint and Save button stay put. */
+.lb-vcard-pick-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-gutter: stable;
+}
+/* Scrollbar-Ausgleich (~9px), damit das ✕ wie in der Karten-Ansicht sitzt */
+dialog.lb-vcard-selecting .lb-vcard-pick-head { padding: 0 34px 4px 0; margin-bottom: 2px; }
+.lb-vcard-pick-head .lb-vcard-pick-close { background: none; border: none; color: var(--lb-text-muted); font-size: calc(var(--lb-font-size) + 4px); line-height: 1; padding: 2px 8px; cursor: pointer; }
+.lb-vcard-pick-head .lb-vcard-pick-close:hover { color: var(--lb-text); }
+.lb-vcard-back { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 4px 0; cursor: pointer; font-family: inherit; font-size: calc(var(--lb-font-size) - 1px); font-weight: 600; color: var(--lb-accent); }
+.lb-vcard-back:hover { text-decoration: underline; }
+.lb-vcard-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; min-width: 0; }
+.lb-vcard-pick-head span { min-width: 0; flex: 1; text-align: right; }
+.lb-vcard-pick-head span { font-size: calc(var(--lb-font-size) - 3px); font-weight: 600; color: var(--lb-text-muted); }
+.lb-vcard-pick .lb-vcard-pick-close { background: none; border: none; color: var(--lb-text-muted); font-size: calc(var(--lb-font-size) + 2px); line-height: 1; padding: 2px 6px; cursor: pointer; }
+.lb-vcard-pick .lb-vcard-pick-close:hover { color: var(--lb-text); }
+.lb-vcard-qr { font-size: calc(var(--lb-font-size) - 1px); color: var(--lb-text); }
+.lb-vcard-qr summary { cursor: pointer; opacity: .7; }
+.lb-vcard-qr-row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.lb-vcard-qr-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lb-vcard-qr-row img { width: 120px; height: 120px; border-radius: 8px; background: #fff; padding: 4px; }
+.lb-vcard-qr-row figcaption { font-size: calc(var(--lb-font-size) - 3px); opacity: .6; color: var(--lb-text); }
+.lb-vcard-qr-hint { font-size: calc(var(--lb-font-size) - 3px); opacity: .7; max-width: 150px; display: inline-block; color: var(--lb-text); }
+
+/* Structure blocks (vCard 2.1): divider = hairline with optional caption,
+   text = personal note (markdown-lite). Modal-only — never in the VCF. */
+.lb-vcard-divider { position: relative; margin: 8px 0; height: 1px; background: color-mix(in srgb, var(--lb-text) 14%, transparent); }
+.lb-vcard-divider[data-label] { height: auto; background: none; text-align: center; }
+.lb-vcard-divider[data-label]::before { content: attr(data-label); display: inline-block; font-size: calc(var(--lb-font-size) - 4px); letter-spacing: .06em; text-transform: uppercase; color: var(--lb-text-muted, color-mix(in srgb, var(--lb-text) 50%, transparent)); background: inherit; padding: 0 10px; }
+.lb-vcard-text { padding: 4px 2px; }
+.lb-vcard-text-title { margin: 0 0 3px; font-size: calc(var(--lb-font-size) - 3px); font-weight: 700; color: var(--lb-text); }
+.lb-vcard-text-body { font-size: calc(var(--lb-font-size) - 1px); line-height: 1.5; color: color-mix(in srgb, var(--lb-text) 82%, transparent); }
+.lb-vcard-text-body .lb-md-p { margin: 0 0 6px; color: inherit; }
+.lb-vcard-text-body .lb-md-link { color: var(--lb-accent); text-decoration: underline; text-underline-offset: 2px; }
+.lb-vcard-text-body .lb-md-code { font-size: 1em; }
+
+/* Embed click-to-open tiles (#13 follow-up): TikTok / Cal.com / Forms /
+   Tally render a themed preview tile; tapping opens a native dialog whose
+   iframe attaches lazily. Tokens only — inherits every theme. */
+.lb-embed-open {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--lb-btn-padding-x) / 1.5);
+  width: 100%;
+  padding: calc(var(--lb-btn-padding-y) * 1.4) var(--lb-btn-padding-x);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  color: var(--lb-text);
+  font-family: var(--lb-font);
+}
+.lb-embed-open:hover .lb-embed-open-title { color: var(--lb-accent); }
+.lb-embed-open-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--lb-card-radius);
+  background: color-mix(in srgb, var(--lb-accent) 14%, transparent);
+  color: var(--lb-accent);
+}
+.lb-embed-open-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lb-embed-open-title {
+  font-weight: calc(var(--lb-font-weight) + 100);
+  font-size: var(--lb-font-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color .15s ease;
+}
+.lb-embed-open-label {
+  font-size: calc(var(--lb-font-size) - 2px);
+  opacity: 0.65;
+  color: var(--lb-text);
+}
+.lb-embed-dialog-body {
+  padding: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Height chain for tall documents: the dialog carries the height inline,
+   the panel takes 100% of it, and the flex body fills the rest — without
+   this the iframe's height:100% resolves against an auto-height parent
+   and collapses to its 150px default (bit 2026-11-24, Cal.com). */
+.lb-embed-dialog .lb-popup-panel { height: 100%; }
+.lb-embed-frame { border-radius: min(var(--lb-card-radius), 12px); }
+/* Cal.com and other light-background embeds wash out the translucent close
+   button — give it a solid-ish themed backing inside embed dialogs. */
+.lb-embed-dialog .lb-popup-close {
+  background: color-mix(in srgb, var(--lb-card-bg) 92%, transparent);
+  border: var(--lb-border-width) solid var(--lb-card-border);
+}
+
+/* Social proof stats row (opt-in): numeric chips, icon + compact count.
+   Token-driven like every other public surface; centered to match the
+   page's column rhythm in both header and footer placements. */
+.lb-social-proof-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lb-sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  border: var(--lb-border-width) solid var(--lb-card-border);
+  background: color-mix(in srgb, var(--lb-card-bg) 70%, transparent);
+  color: var(--lb-text-muted);
+  font-size: calc(var(--lb-font-size) - 1px);
+  font-family: var(--lb-font);
+}
+.lb-popup-body .lb-md-list li { margin: 3px 0; }
+.lb-popup-body ol.lb-md-ol { list-style: decimal; }
+.lb-popup-body .lb-md-hr { border: none; border-top: 1px solid var(--lb-card-border); margin: 14px 0; }
+.lb-popup-body .lb-md-link {
+  color: var(--lb-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lb-popup-body .lb-md-link:hover { opacity: 0.8; }
+.lb-popup-body code {
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: .85em;
+  font-family: var(--lb-font-mono, monospace);
+  background: color-mix(in srgb, var(--lb-accent) 12%, transparent);
+}
+
+/* CTA — layout only; colors/border/radius come from the same inline token
+   styles + skin classes (lb-gel-btn / lb-pixel-clip lb-pixel-shadow) the
+   email-capture subscribe button uses, so the two are pixel-identical in
+   every skin. Metrics mirror the form button: py-2.5 px-5, text-sm,
+   font-medium, hover dims instead of jumping. */
+.lb-popup-cta {
+  display: block;
+  flex: 0 0 auto;
+  margin: 4px 16px 16px;
+  padding: var(--lb-btn-padding-y, 10px) var(--lb-btn-padding-x, 20px);
+  font-size: .875rem;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  letter-spacing: var(--lb-letter-spacing);
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+.lb-popup-cta:hover { opacity: .9; }
+
+/* Multi-CTA rows: the container owns the popup margins, the buttons share
+   them. One row = auto-packed grid (short labels sit 2-3 abreast, long ones
+   take the full width); several rows = explicit groups, each wrapping
+   instead of squeezing below the 120px tap target. */
+.lb-popup-ctas { display: flex; flex-direction: column; gap: 6px; margin: 4px 16px 16px; }
+.lb-popup-ctas-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.lb-popup-cta-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-popup-ctas .lb-popup-cta { flex: 1 1 0; min-width: 120px; margin: 0; }
+
+/* Location map: full-bleed top block, ~16:10 — never shrinks away */
+.lb-popup-map-wrap { position: relative; flex: 0 0 auto; width: 100%; aspect-ratio: 16 / 10; background: var(--lb-card-bg); }
+.lb-popup-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Open animation (reduced-motion safe) */
+@keyframes lb-popup-in {
+  from { opacity: 0; transform: scale(.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.lb-popup-dialog[open] { animation: lb-popup-in .18s ease-out; }
+
+/* Gel skin: glossy panel with specular arc */
+main.lb-gel-mode .lb-popup-dialog {
+  border: var(--lb-border-width) solid var(--lb-card-border) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 42%, color-mix(in srgb, var(--lb-text) 7%, var(--lb-card-bg)) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 12px 40px -12px rgba(0, 30, 60, 0.45);
+}
+/* Neon skin: accent border + glow */
+.lb-popup-dialog[data-lb-skin="neon"] {
+  border-color: var(--lb-accent);
+  box-shadow: 0 0 24px var(--lb-accent), inset 0 0 12px color-mix(in srgb, var(--lb-accent) 8%, transparent);
+}
+/* Pixel skin: stepped corners + hard shadow, no radius */
+main.lb-pixel-mode .lb-popup-dialog {
+  border-radius: 0;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px);
+  box-shadow: 4px 4px 0 var(--lb-card-border);
+}
+main.lb-pixel-mode .lb-popup-close { border-radius: 0; }
+
+/* Responsive: phones — the dialog becomes a bottom sheet (the pattern map
+   and share sheets use natively). Pinned via the dialog's fixed-position +
+   auto-margin centering: bottom margin 0 pushes it to the bottom edge. */
+@media (max-width: 520px) {
+  .lb-popup-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    margin: 0;
+    margin-top: auto;
+    max-height: 92vh;
+    max-height: 92dvh; /* dynamic viewport — URL bar safe */
+    border-radius: min(var(--lb-card-radius), 24px) min(var(--lb-card-radius), 24px) 0 0;
+    border-bottom: none;
+  }
+  .lb-popup-dialog[open] { animation-name: lb-popup-sheet-in; }
+  .lb-popup-panel { max-height: 92vh; max-height: 92dvh; }
+  .lb-popup-content { padding: 16px 16px 12px; }
+  .lb-popup-map-wrap { max-height: 40vh; } /* map never eats the sheet */
+  .lb-popup-cta { margin: 2px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .lb-popup-ctas { margin: 2px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes lb-popup-sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── File dialog: OPAQUE viewer surface ────────────────────────────────
+   The PDF stage hosts a NATIVE browser layer (the PDFium plugin behind
+   <object type="application/pdf>"). Two bugs, one root: compositing a
+   native plugin layer under/next to translucent, filtered, animated
+   surfaces is unreliable in Chromium.
+   1. Desktop plugin path: while the dialog ran its scale/slide-in
+      animation over a translucent gradient panel (gel skin, !important
+      background), the plugin painted only a corner of the stage with
+      phantom scrollbars — the native layer doesn't re-raster under the
+      moving/filtered ancestors (worst under DevTools device emulation).
+   2. Fallback path (no embedded PDF viewer, e.g. Android Chrome):
+      the fallback text sat on a 4%-alpha stage inside a translucent
+      glass panel — page cards bled through behind the text.
+   Fix = the vCard dialog precedent: an opaque themed surface, no
+   backdrop-filter, no entry animation. Rules live AFTER the skins and
+   the mobile block so equal-specificity ties resolve in their favor;
+   background needs !important to beat the gel skin's !important. */
+dialog.lb-popup-dialog.lb-file-dialog,
+dialog.lb-popup-dialog.lb-file-dialog .lb-popup-panel {
+  background-image: linear-gradient(
+      color-mix(in srgb, var(--lb-card-bg), rgb(11 7 8) 94%),
+      color-mix(in srgb, var(--lb-card-bg), rgb(11 7 8) 94%)
+    ) !important;
+  background-color: rgb(11 7 8) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation-name: none !important;
+  transform: none !important;
+}
+/* Pixel skin's stepped clip-path is the same native-layer clip risk —
+   the viewer keeps plain corners instead (border + shadow carry the skin). */
+main.lb-pixel-mode dialog.lb-popup-dialog.lb-file-dialog {
+  clip-path: none;
+}
+/* The stage itself paints opaque too: any region the plugin does not
+   cover (and the whole fallback view) shows a themed surface, never the
+   page behind the dialog. Layered so alpha-carrying --lb-card-bg values
+   still end up on a solid base. */
+.lb-file-stage {
+  background-color: rgb(11 7 8);
+  background-image: linear-gradient(var(--lb-card-bg), var(--lb-card-bg));
+}
+
+/* Desktop / laptop / tablet refinements. The map is the location popup's
+   signature element — on big screens it gets room to be one (16:9, full
+   width) while the panel breathes wider and sits on a deeper shadow.
+   Phones keep the tighter sheet metrics from the block above. */
+@media (min-width: 1024px) {
+  .lb-popup-dialog {
+    width: min(92vw, 520px);
+    box-shadow: 0 24px 64px -16px rgb(0 0 0 / .35), var(--lb-shadow);
+  }
+  .lb-popup-map-wrap { aspect-ratio: 16 / 9; }
+  .lb-popup-content { padding: 24px 24px 18px; }
+  .lb-popup-cta { margin: 6px 20px 20px; }
+  .lb-popup-ctas { margin: 6px 20px 20px; }
+}
+/* Long titles clamp instead of pushing the map off-balance */
+.lb-popup-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* Keyboard floor: visible focus on every interactive popup control */
+.lb-popup-close:focus-visible,
+.lb-popup-cta:focus-visible {
+  outline: 2px solid var(--lb-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-popup-dialog[open] { animation: none !important; }
+  .lb-popup-cta { transition: none !important; }
+  .lb-popup-cta:hover { transform: none !important; }
+}
+
+/* ── Gel bubble style (Frutiger Aero / Web 2.0 glossy) ──────────────────── */
+/* Pill-shaped translucent cards with a vertical aqua gradient, a bright     */
+/* specular highlight arc near the top, and a "gel press" hover: the card    */
+/* squashes like a jelly pad while the highlight slides. Zero JS — the      */
+/* specular is a ::before overlay, colors come from theme tokens.           */
+.lb-gel-mode .lb-link-card {
+  position: relative;
+  overflow: hidden;
+  border: var(--lb-border-width) solid var(--lb-card-border) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 42%, var(--lb-card-bg) 100%) !important;
+  backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 6px 18px -6px rgba(6, 137, 228, 0.35);
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), box-shadow .22s ease, border-color .22s ease;
+}
+/* Specular highlight arc — the glossy bubble "shine".
+   Motion rides transform (translateY), never top — layout properties are
+   off the animation menu (design-audit R2). */
+.lb-gel-mode .lb-link-card::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 4%;
+  height: 42%;
+  border-radius: 9999px / 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.05));
+  pointer-events: none;
+  transform: translateY(0);
+  transition: transform .25s ease;
+}
+/* Gel press: squash + shine slides up. The generic hover transforms from
+   globals (lift/scale) are overridden — gel has its own motion. */
+.lb-gel-mode .lb-link-card:hover {
+  transform: scaleY(0.975) scaleX(1.008);
+  border-color: var(--lb-accent) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 4px 12px -4px rgba(6, 137, 228, 0.45);
+}
+.lb-gel-mode .lb-link-card:hover::before {
+  transform: translateY(-6%);
+}
+.lb-gel-mode .lb-link-card:active {
+  transform: scaleY(0.94) scaleX(1.015);
+}
+
+/* Gel social icons: frosted round bubbles with mini shine */
+.lb-gel-mode .lb-social-icon {
+  position: relative;
+  overflow: hidden;
+  border: var(--lb-border-width) solid var(--lb-card-border) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.15) 45%, var(--lb-card-bg) 100%) !important;
+  backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 12px -4px rgba(6, 137, 228, 0.3);
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), border-color .22s ease;
+}
+.lb-gel-mode .lb-social-icon::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 6%;
+  height: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.04));
+  pointer-events: none;
+}
+.lb-gel-mode .lb-social-icon:hover {
+  transform: translateY(-2px) scale(1.06);
+  border-color: var(--lb-accent) !important;
+}
+
+/* Gel subscribe button: bright aqua pill (text color resolved by
+   pickContrastText → ink on bright aqua) + specular + press */
+.lb-gel-mode .lb-gel-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lb-accent) 78%, #ffffff) 0%, var(--lb-accent) 48%, color-mix(in srgb, var(--lb-accent) 82%, #063a5e) 100%) !important;
+  color: var(--lb-btn-text);
+  border: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(6, 58, 94, 0.25),
+    0 5px 15px -5px rgba(6, 137, 228, 0.55);
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease;
+}
+.lb-gel-mode .lb-gel-btn::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 5%;
+  height: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.04));
+  pointer-events: none;
+}
+.lb-gel-mode .lb-gel-btn:hover { transform: translateY(-1px) scale(1.02); }
+.lb-gel-mode .lb-gel-btn:active { transform: scaleY(0.94); }
+
+/* Gel embed cards: frosted glass with top shine */
+.lb-gel-mode .lb-gel-embed {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 45%, var(--lb-card-bg) 100%) !important;
+  backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--lb-blur)) saturate(130%);
+  border: var(--lb-border-width) solid var(--lb-card-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 6px 18px -6px rgba(6, 137, 228, 0.35);
+}
+
+/* ── Pixel mode (8-bit): clip-paths + wrapper-based borders ─────────────── */
+/* Pixel borders use a wrapper div with accent background + clip-path,       */
+/* with the content inset 3px inside. No GPU-expensive filters.              */
+
+/* Pixel clip-path for small elements (badge, social, email input) */
+main.lb-pixel-mode .lb-pixel-clip {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+}
+
+/* Pixel subscribe button: orange bg + stepped corners + hard shadow.
+   :is(button, a) — the popup CTA is an <a> dressed as the same button. */
+main.lb-pixel-mode :is(button, a).lb-pixel-shadow {
+  background: var(--lb-accent) !important;
+  color: #fff !important;
+  border: none !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+  box-shadow: 4px 4px 0 var(--lb-text) !important;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+main.lb-pixel-mode :is(button, a).lb-pixel-shadow:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--lb-text) !important;
+}
+/* Pixel email input: orange wrapper + stepped inner input */
+main.lb-pixel-mode .lb-pixel-input-wrap {
+  background: var(--lb-accent);
+  padding: 3px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+}
+main.lb-pixel-mode .lb-pixel-input {
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--lb-card-bg) !important;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px);
+}
+
+/* Pixel border wrapper for small elements (badge, social, email) */
+/* Outer element = orange layer with stepped clip-path */
+/* Inner element = card-bg layer with slightly smaller clip-path */
+main.lb-pixel-mode .lb-pixel-border {
+  position: relative;
+  background: var(--lb-accent) !important;
+  border: none !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+}
+main.lb-pixel-mode .lb-pixel-border > *:first-child {
+  background: var(--lb-card-bg);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px 4px, 0 4px);
+}
+/* Badge in pixel mode: orange bg, white text, no two-layer needed */
+main.lb-pixel-mode span.lb-pixel-border:not(:has(*)) {
+  background: var(--lb-accent);
+  color: #fff;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+}
+
+/* Pixel link card hover (wrapper-based, no filters needed) */
+.lb-pixel-card-wrap { transition: transform .15s ease, box-shadow .15s ease; }
+.lb-pixel-card-wrap:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--lb-accent) !important; }
+.lb-pixel-card-wrap .lb-link-card:hover { transform: none; }
+
+/* Pixel hover: hard shadow on buttons */
+main.lb-pixel-mode .lb-pixel-shadow {
+  box-shadow: 4px 4px 0 var(--lb-accent);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+main.lb-pixel-mode .lb-pixel-shadow:hover {
+  box-shadow: 6px 6px 0 var(--lb-accent);
+  transform: translate(-2px, -2px);
+}
+
+/* Pixel avatar: square with wrapper border */
+main.lb-pixel-mode .lb-pixel-avatar {
+  background: var(--lb-accent);
+  padding: 3px;
+  border: none !important;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px);
+}
+main.lb-pixel-mode .lb-pixel-avatar > img,
+main.lb-pixel-mode .lb-pixel-avatar > span {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px);
+  border-radius: 0 !important;
+}
+
+/* In pixel mode, remove all border-radius */
+main.lb-pixel-mode .lb-pixel-clip,
+main.lb-pixel-mode .lb-pixel-avatar,
+main.lb-pixel-mode .lb-pixel-avatar img {
+  border-radius: 0 !important;
+}
+
+/* ── Social icon hover (CSS-based, same reduced-motion gate) ────────────── */
+.lb-social-icon:hover { transform: translateY(-2px); border-color: var(--lb-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-link-card { transition: none !important; }
+  .lb-link-card:hover { transform: none !important; }
+  .lb-social-icon { transition: none !important; }
+  .lb-social-icon:hover { transform: none !important; }
+  /* Gel: no squash/shine-slide motion — the glossy look itself stays */
+  .lb-gel-mode .lb-link-card,
+  .lb-gel-mode .lb-link-card::before,
+  .lb-gel-mode .lb-social-icon,
+  .lb-gel-mode .lb-gel-btn { transition: none !important; }
+  .lb-gel-mode .lb-link-card:hover,
+  .lb-gel-mode .lb-link-card:active,
+  .lb-gel-mode .lb-social-icon:hover,
+  .lb-gel-mode .lb-gel-btn:hover,
+  .lb-gel-mode .lb-gel-btn:active { transform: none !important; }
+  .lb-gel-mode .lb-link-card:hover::before { transform: translateY(0) !important; }
+}
+
+/* ── Global reduced-motion floor (design-audit R7) ─────────────────────── */
+/* The public-page blocks above cover the CSS animations; this catch-all
+   covers every Tailwind transition/animation utility (buttons, dialogs,
+   hovers) for users who ask for less motion. No JS required. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Embedded preview: hide scrollbar (phone frame handles scroll) ────── */
+body.lb-embedded { scrollbar-width: none; }
+body.lb-embedded::-webkit-scrollbar { display: none; }
+
+/* ── WarmTooltip (vendored React Bits, MIT) — colors ride admin tokens ── */
+.warm-tooltip__trigger {
+  --wt-surface: var(--popover);
+  --wt-fuse-ms: 400ms;
+  --wt-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.warm-tooltip__trigger[data-pressing] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.warm-tooltip__fuse {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--wt-surface);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition:
+    transform 125ms var(--wt-ease-out),
+    opacity 125ms var(--wt-ease-out);
+}
+
+.warm-tooltip__fuse[data-side='top'] { top: -4px; }
+.warm-tooltip__fuse[data-side='bottom'] { bottom: -4px; }
+
+.warm-tooltip__fuse[data-side='left'],
+.warm-tooltip__fuse[data-side='right'] {
+  top: 4px;
+  bottom: 4px;
+  left: auto;
+  right: auto;
+  width: 2px;
+  height: auto;
+  transform: scaleY(0);
+  transform-origin: center top;
+}
+
+.warm-tooltip__fuse[data-side='left'] { left: -4px; }
+.warm-tooltip__fuse[data-side='right'] { right: -4px; }
+
+.warm-tooltip__fuse[data-fuse='arming'] {
+  opacity: 1;
+  transform: scaleX(1);
+  transition:
+    transform var(--wt-fuse-ms) linear,
+    opacity 80ms var(--wt-ease-out);
+}
+
+.warm-tooltip__fuse[data-side='left'][data-fuse='arming'],
+.warm-tooltip__fuse[data-side='right'][data-fuse='arming'] {
+  transform: scaleY(1);
+}
+
+.warm-tooltip {
+  --wt-surface: var(--popover);
+  --wt-ink: var(--popover-foreground);
+  --wt-radius: 8px;
+  --wt-font: 12.5px;
+  --wt-origin: center bottom;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  display: block;
+  pointer-events: none;
+  font-family: inherit;
+}
+
+.warm-tooltip__box {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--wt-radius);
+  background: var(--wt-surface);
+  color: var(--wt-ink);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  transform-origin: var(--wt-origin);
+}
+
+.warm-tooltip__layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.warm-tooltip__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--wt-font);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.warm-tooltip__kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 1.55em;
+  padding: 0 0.45em;
+  border-radius: 0.4em;
+  background: color-mix(in srgb, var(--wt-ink) 9%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--wt-ink) 12%, transparent);
+  color: color-mix(in srgb, var(--wt-ink) 72%, transparent);
+  font-family: inherit;
+  font-size: 0.86em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.warm-tooltip__arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 2px;
+  background: var(--wt-surface);
+  transform: rotate(45deg);
+}
+
+.warm-tooltip__arrow[data-side='top'] { bottom: 1px; }
+.warm-tooltip__arrow[data-side='bottom'] { top: 1px; }
+.warm-tooltip__arrow[data-side='left'] { right: 1px; }
+.warm-tooltip__arrow[data-side='right'] { left: 1px; }
+
+@media (prefers-contrast: more) {
+  .warm-tooltip__box {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wt-ink) 40%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warm-tooltip__fuse {
+    transition: none;
+  }
+}

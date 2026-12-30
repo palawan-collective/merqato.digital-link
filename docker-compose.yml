@@ -1,0 +1,25 @@
+# MerQato - Docker Compose
+#
+# Builds the image from source and starts the app on port 3000.
+#   docker compose up -d --build
+#
+# Data (SQLite DB + uploads) is persisted in the merqato-data volume.
+
+services:
+  merqato:
+    build: .
+    image: merqato:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - merqato-data:/app/data
+    environment:
+      - DATABASE_PATH=/app/data/merqato.db
+      - SECRET_KEY=${SECRET_KEY:-}
+      # Trust the last X-Forwarded-For hop for rate limits/audit logs.
+      # Enable ONLY behind a proxy you control that rewrites the header (nginx, Caddy).
+      # - MERQATO_TRUST_X_FORWARDED_FOR=true
+    restart: unless-stopped
+
+volumes:
+  merqato-data:
