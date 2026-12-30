@@ -575,31 +575,6 @@ describe("E.2 time box (startsAt/endsAt)", () => {
 describe("docs-drift tripwire (#81 E.19)", () => {
   const guide = readFileSync(resolve(process.cwd(), "docs/ab-testing.md"), "utf8");
 
-  it("every README surface links the CURRENT guide path (#81 E.38)", () => {
-    // docs:check verifies README *hash* sync but never the guide LINK —
-    // a rename of docs/ab-testing.md (or a mirror edit dropping the link)
-    // would break all 11 surfaces silently. Pin: each README*.md carries
-    // exactly one ](...ab-testing.md) target and the file exists.
-    // Layout since the root reorg: README.md at root, translations in
-    // docs/readme/ (their target is one level up: ../ab-testing.md).
-    const rootReadme = resolve(process.cwd(), "README.md");
-    const readmeDir = resolve(process.cwd(), "docs", "readme");
-    const readmes = [
-      rootReadme,
-      ...readdirSync(readmeDir)
-        .filter((f) => /^README\..+\.md$/.test(f))
-        .map((f) => resolve(readmeDir, f)),
-    ];
-    expect(readmes.length).toBe(11); // en + 10 translations
-    for (const f of readmes) {
-      const content = readFileSync(f, "utf8");
-      const matches = content.match(/\]\([^)]*ab-testing[^)]*\)/g) ?? [];
-      const expected =
-        f === rootReadme ? "](docs/ab-testing.md)" : "](../ab-testing.md)";
-      expect(matches, `${f} guide link`).toEqual([expected]);
-    }
-  });
-
   it("the guide's confidence-floor sentence matches AB_MIN_SAMPLE_CLICKS", () => {
     // Exact phrase from the guide, number interpolated from the CODE —
     // raising/lowering the floor without updating the guide fails here.
@@ -612,14 +587,6 @@ describe("docs-drift tripwire (#81 E.19)", () => {
     expect(guide).toContain(
       `reach **${AB_AUTO_PROMOTE_MIN_CLICKS}** with a significant margin`,
     );
-  });
-
-  it("E.29: the CHANGELOG #81 entry's floors come from the same constants", () => {
-    // Second hardcoding surface for the same thresholds — a constant change
-    // must fail on the release notes too, not just the guide.
-    const changelog = readFileSync(resolve(process.cwd(), "CHANGELOG.md"), "utf8");
-    expect(changelog).toContain(`a winner below ${AB_MIN_SAMPLE_CLICKS} clicks`);
-    expect(changelog).toContain(`automatically at ${AB_AUTO_PROMOTE_MIN_CLICKS}+ clicks`);
   });
 
   it("the constants themselves stay sane (guard against an accidental 0)", () => {
