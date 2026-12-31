@@ -59,7 +59,7 @@
     "@types/sql.js": "^1.16.1",
     "axe-core": "^4.14.1",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "eslint-plugin-drizzle-security": "^2.0.5",
     "eslint-plugin-node-security": "^6.6.1",
